@@ -33,6 +33,9 @@ abstract class Service
     /** @phpstan-var list<ColumnMeta> */
     private array $columns;
 
+    /** @var array<int|string,TModel> */
+    private array $pkCache = [];
+
     /**
      * @param Mapper<string,TModel> $mapper
      * @throws \ReflectionException
@@ -56,7 +59,14 @@ abstract class Service
      */
     public function findByPrimary(string|int|null $key): ?Model
     {
-        return isset($key) ? $this->getTable()->get($key) : null;
+        if (!isset($key)) {
+            return null;
+        }
+        if (!isset($this->pkCache[$key])) {
+            /** @phpstan-ignore assign.propertyType */
+            $this->pkCache[$key] = $this->getTable()->get($key);
+        }
+        return $this->pkCache[$key];
     }
 
     /**
@@ -66,7 +76,10 @@ abstract class Service
     public function disposeModel(Model $model): void
     {
         $this->checkType($model);
+        $key = $model->getPrimary();
         $model->delete();
+        /** @phpstan-ignore offsetAccess.invalidOffset */
+        unset($this->pkCache[$key]);
     }
 
     /**
@@ -96,10 +109,15 @@ abstract class Service
         if (isset($model)) {
             $this->checkType($model);
             $model->update($dataSet);
+            /** @phpstan-ignore offsetAccess.invalidOffset */
+            $this->pkCache[$model->getPrimary()] = $model;
             return $model;
         }
-        /** @phpstan-ignore return.type */
-        return $this->getTable()->insert($dataSet);
+        /** @var TModel $model */
+        $model = $this->getTable()->insert($dataSet);
+        /** @phpstan-ignore offsetAccess.invalidOffset */
+        $this->pkCache[$model->getPrimary()] = $model;
+        return $model;
     }
 
     /** @phpstan-return class-string<TModel> */
