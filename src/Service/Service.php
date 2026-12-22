@@ -173,4 +173,9 @@ abstract class Service
         }
         return $this->columns;
     }
+
+    public function removePKCache(): void
+    {
+        $this->pkCache = [];
+    }
 }
