@@ -52,6 +52,7 @@ class Extension extends CompilerExtension
      *     model?:class-string<TModel>,
      *     context?:mixed
      * } $fieldDefinition
+     * @throws \ReflectionException
      */
     final protected function registerORMService(
         string $tableName,
@@ -62,7 +63,8 @@ class Extension extends CompilerExtension
         $modelClassName = $fieldDefinition['model'] ?? DummyModel::class;
 
         $mapper->addSetup('addDefinition', [$tableName, $modelClassName, $serviceClassName]);
-
+        $selfReflection = new \ReflectionClass($modelClassName);
+        $modelClassName::$modelDoc = ModelRelationsParser::parseModelDoc($selfReflection);
         $builder = $this->getContainerBuilder();
         $factory = $builder->addDefinition($this->prefix($tableName . '.service'));
         if (isset($fieldDefinition['context'])) {

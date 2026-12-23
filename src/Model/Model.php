@@ -13,8 +13,13 @@ use Nette\Database\Table\ActiveRow;
 use Nette\MemberAccessException;
 use ReflectionException;
 
+/**
+ * @phpstan-import-type ColumnDoc from ModelRelationsParser
+ */
 abstract class Model extends ActiveRow
 {
+    /** @var array<string,ColumnDoc>|null */
+    public static array|null $modelDoc;
     /**
      * @phpstan-param array<string,mixed> $data
      * @phpstan-param TypedGroupedSelection<static>|TypedSelection<static> $selection
@@ -48,10 +53,8 @@ abstract class Model extends ActiveRow
     public function &__get(string $key): mixed //phpcs:ignore
     {
         $value = parent::__get($key);
-        $selfReflection = new \ReflectionClass(static::class);
-        $docs = ModelRelationsParser::parseModelDoc($selfReflection);
-        if (!is_null($value) && isset($docs[$key])) {
-            $item = $docs[$key];
+        if (!is_null($value) && isset(self::$modelDoc[$key])) {
+            $item = self::$modelDoc[$key];
             if ($item['type']->isClass()) {
                 /** @phpstan-ignore argument.type */
                 $returnType = new \ReflectionClass($item['type']->getSingleName());

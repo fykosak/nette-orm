@@ -33,32 +33,34 @@ class ModelRelationsParser
         }
         $properties = [];
         foreach (explode("\n", $doc) as $line) {
-            $m = preg_match(
-                '/\*\s+@property-read\s+([A-Za-z0-9_>|]+)\s+\$([A-Za-z0-9_]+)/',
-                $line,
-                $matches
-            );
-            if ($m !== false && $m !== 0) {
-                [, $returnString, $property] = $matches;
-                $returnType = Type::fromString($returnString);
-                if (!$returnType->isBuiltin() && $returnType->isSimple()) {
-                    if ($returnType->allows('null')) {
-                        $returnType = Type::fromString(
-                        /** @phpstan-ignore argument.type,argument.type */
-                            '?' . Reflection::expandClassName($returnType->getSingleName(), $modelReflection)
-                        );
-                    } else {
-                        $returnType = Type::fromString(
-                        /** @phpstan-ignore argument.type,argument.type */
-                            Reflection::expandClassName($returnType->getSingleName(), $modelReflection)
-                        );
-                    }
-                }
-                $properties[$property] = [
-                    'type' => $returnType,
-                    'property' => $property,
-                ];
+            $parts = explode(' ', trim($line));
+
+            if (count($parts) !== 4) {
+                continue;
             }
+            [, $cmd, $returnString, $property] = $parts;
+            if ($cmd !== '@property-read') {
+                continue;
+            }
+            $property = substr($property, 1);
+            $returnType = Type::fromString($returnString);
+            if (!$returnType->isBuiltin() && $returnType->isSimple()) {
+                if ($returnType->allows('null')) {
+                    $returnType = Type::fromString(
+                    /** @phpstan-ignore argument.type,argument.type */
+                        '?' . Reflection::expandClassName($returnType->getSingleName(), $modelReflection)
+                    );
+                } else {
+                    $returnType = Type::fromString(
+                    /** @phpstan-ignore argument.type,argument.type */
+                        Reflection::expandClassName($returnType->getSingleName(), $modelReflection)
+                    );
+                }
+            }
+            $properties[$property] = [
+                'type' => $returnType,
+                'property' => $property,
+            ];
         }
         return $properties;
     }

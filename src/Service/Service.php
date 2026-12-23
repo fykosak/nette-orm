@@ -49,6 +49,7 @@ abstract class Service
             $validator = new Validator();
             $errors = $validator($this);
             if (count($errors) > 0) {
+                var_dump($errors);
                 throw new ValidatorException($errors);
             }
         }
