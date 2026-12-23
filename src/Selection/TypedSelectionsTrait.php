@@ -58,8 +58,8 @@ trait TypedSelectionsTrait
     protected function createRow(array $row): Model
     {
         $def = $this->mapper->getDefinition($this->name);
-        $className = $def ['model'] ?? throw new InvalidStateException();
-        return new $className($row, $this);
+        $className = $def['model'] ?? throw new InvalidStateException();
+        return new $className($row, $this->mapper, $this);
     }
 
     public function unsetRefCache(): void

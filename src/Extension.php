@@ -18,6 +18,7 @@ class Extension extends CompilerExtension
 {
     /**
      * @throws NotImplementedException
+     * @throws \ReflectionException
      */
     public function loadConfiguration(): void
     {
@@ -63,8 +64,6 @@ class Extension extends CompilerExtension
         $modelClassName = $fieldDefinition['model'] ?? DummyModel::class;
 
         $mapper->addSetup('addDefinition', [$tableName, $modelClassName, $serviceClassName]);
-        $selfReflection = new \ReflectionClass($modelClassName);
-        $modelClassName::$modelDoc = ModelRelationsParser::parseModelDoc($selfReflection);
         $builder = $this->getContainerBuilder();
         $factory = $builder->addDefinition($this->prefix($tableName . '.service'));
         if (isset($fieldDefinition['context'])) {

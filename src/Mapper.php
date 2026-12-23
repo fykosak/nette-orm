@@ -11,11 +11,13 @@ use Throwable;
 /**
  * @template TKey of string
  * @template TModel of Model
+ * @phpstan-import-type ColumnDoc from ModelRelationsParser
  */
 class Mapper
 {
     /**
      * @phpstan-var array<TKey, array{
+     *      modelDoc: array<string, ColumnDoc>,
      *      model: class-string<TModel>,
      *      service: class-string<Service<TModel>>
      *  }>
@@ -38,18 +40,44 @@ class Mapper
         if (isset($this->map[$table])) {
             throw new \Exception();
         }
-        $this->map[$table] = ['model' => $model, 'service' => $service];
+        $selfReflection = new \ReflectionClass($model);
+        $this->map[$table] = [
+            'modelDoc' => ModelRelationsParser::parseModelDoc($selfReflection),
+            'model' => $model,
+            'service' => $service,
+        ];
+    }
+
+    /**
+     * @param class-string<TModel> $modelClassName
+     * @phpstan-return array{
+     *        modelDoc: array<string, ColumnDoc>,
+     *        model: class-string<TModel>,
+     *        service: class-string<Service<TModel>>
+     *    }
+     * @throws \Exception
+     */
+    public function findByModel(string $modelClassName): array
+    {
+        foreach ($this->map as $value) {
+            if ($value['model'] === $modelClassName) {
+                return $value;
+            }
+        }
+        throw new \Exception('Definition not found');
     }
 
     /**
      * @phpstan-param TKey $table
      * @phpstan-return array{
+     *       modelDoc: array<string, ColumnDoc>,
      *       model: class-string<TModel>,
      *       service: class-string<Service<TModel>>
-     *   }|null
+     *   }
+     * @throws \Exception
      */
-    public function getDefinition(string $table): ?array
+    public function getDefinition(string $table): array
     {
-        return $this->map[$table] ?? null;
+        return $this->map[$table] ?? throw new \Exception('Definition not found');
     }
 }

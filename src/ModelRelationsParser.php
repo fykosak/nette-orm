@@ -23,13 +23,13 @@ class ModelRelationsParser
     /**
      * @template TModel of Model
      * @phpstan-param ReflectionClass<TModel> $modelReflection
-     * @phpstan-return array<string,ColumnDoc>|null
+     * @phpstan-return array<string,ColumnDoc>
      */
-    public static function parseModelDoc(ReflectionClass $modelReflection): ?array
+    public static function parseModelDoc(ReflectionClass $modelReflection): array
     {
         $doc = $modelReflection->getDocComment();
         if ($doc === false) {
-            return null;
+            return [];
         }
         $properties = [];
         foreach (explode("\n", $doc) as $line) {

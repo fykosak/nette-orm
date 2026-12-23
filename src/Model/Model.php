@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fykosak\NetteORM\Model;
 
 use Fykosak\NetteORM\Exceptions\CannotAccessModelException;
+use Fykosak\NetteORM\Mapper;
 use Fykosak\NetteORM\ModelRelationsParser;
 use Fykosak\NetteORM\Selection\TypedGroupedSelection;
 use Fykosak\NetteORM\Selection\TypedSelection;
@@ -18,16 +19,21 @@ use ReflectionException;
  */
 abstract class Model extends ActiveRow
 {
-    /** @var array<string,ColumnDoc>|null */
-    public static array|null $modelDoc;
+    /** @phpstan-param array<string,ColumnDoc> $modelDoc */
+    protected readonly array $modelDoc;
     /**
      * @phpstan-param array<string,mixed> $data
      * @phpstan-param TypedGroupedSelection<static>|TypedSelection<static> $selection
      */
-    final public function __construct(array $data, TypedGroupedSelection|TypedSelection $selection)
+    final public function __construct(
+        array $data,
+        private readonly Mapper $mapper,
+        TypedGroupedSelection|TypedSelection $selection
+    )
     {
         /** @phpstan-ignore argument.type */
         parent::__construct($data, $selection);
+        $this->modelDoc = $this->mapper->findByModel(static::class)['modelDoc'];
     }
 
     /**
@@ -53,14 +59,14 @@ abstract class Model extends ActiveRow
     public function &__get(string $key): mixed //phpcs:ignore
     {
         $value = parent::__get($key);
-        if (!is_null($value) && isset(self::$modelDoc[$key])) {
-            $item = self::$modelDoc[$key];
+        if (!is_null($value) && isset($this->modelDoc[$key])) {
+            $item = $this->modelDoc[$key];
             if ($item['type']->isClass()) {
                 /** @phpstan-ignore argument.type */
                 $returnType = new \ReflectionClass($item['type']->getSingleName());
                 if ($value instanceof ActiveRow) {
                     if ($returnType->isSubclassOf(self::class)) {
-                        $value = $returnType->newInstance($value->toArray(), $value->getTable());
+                        $value = $returnType->newInstance($value->toArray(), $this->mapper, $value->getTable());
                     }
                 } elseif ($returnType->isSubclassOf(\BackedEnum::class)) {
                     $value = $returnType->getMethod('tryFrom')->invoke($returnType, $value);
