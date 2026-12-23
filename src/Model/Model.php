@@ -28,8 +28,7 @@ abstract class Model extends ActiveRow
         array $data,
         private readonly Mapper $mapper,
         TypedGroupedSelection|TypedSelection $selection
-    )
-    {
+    ) {
         /** @phpstan-ignore argument.type */
         parent::__construct($data, $selection);
     }

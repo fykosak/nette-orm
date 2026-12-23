@@ -108,14 +108,18 @@ abstract class Service
         if (isset($model)) {
             $this->checkType($model);
             $model->update($dataSet);
-            /** @phpstan-ignore offsetAccess.invalidOffset */
-            $this->pkCache[$model->getPrimary()] = $model;
+            $key = $model->getPrimary();
+            if (is_string($key) || is_int($key)) {
+                $this->pkCache[$key] = $model;
+            }
             return $model;
         }
         /** @var TModel $model */
         $model = $this->getTable()->insert($dataSet);
-        /** @phpstan-ignore offsetAccess.invalidOffset */
-        $this->pkCache[$model->getPrimary()] = $model;
+        $key = $model->getPrimary();
+        if (is_string($key) || is_int($key)) {
+            $this->pkCache[$key] = $model;
+        }
         return $model;
     }
 

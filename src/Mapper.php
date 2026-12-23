@@ -12,7 +12,6 @@ use Throwable;
 
 /**
  * @template TModel of Model
- * @phpstan-import-type ColumnDoc from ModelRelationsParser
  */
 class Mapper
 {
