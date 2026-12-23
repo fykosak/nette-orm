@@ -11,7 +11,6 @@ use Fykosak\NetteORM\Types\WGS84Point;
 use Fykosak\NetteORM\Validator\Validator;
 use Fykosak\NetteORM\Validator\ValidatorException;
 use Nette\Database\Explorer;
-use Nette\InvalidStateException;
 
 /**
  * @template TModel of Model
@@ -33,8 +32,11 @@ abstract class Service
     /** @phpstan-var list<ColumnMeta> */
     private array $columns;
 
+    /** @var array<int|string,TModel> */
+    private array $pkCache = [];
+
     /**
-     * @param Mapper<string,TModel> $mapper
+     * @param Mapper<TModel> $mapper
      * @throws \ReflectionException
      */
     final public function __construct(
@@ -56,7 +58,14 @@ abstract class Service
      */
     public function findByPrimary(string|int|null $key): ?Model
     {
-        return isset($key) ? $this->getTable()->get($key) : null;
+        if (!isset($key)) {
+            return null;
+        }
+        if (!isset($this->pkCache[$key])) {
+            /** @phpstan-ignore assign.propertyType */
+            $this->pkCache[$key] = $this->getTable()->get($key);
+        }
+        return $this->pkCache[$key];
     }
 
     /**
@@ -66,7 +75,10 @@ abstract class Service
     public function disposeModel(Model $model): void
     {
         $this->checkType($model);
+        $key = $model->getPrimary();
         $model->delete();
+        /** @phpstan-ignore offsetAccess.invalidOffset */
+        unset($this->pkCache[$key]);
     }
 
     /**
@@ -96,21 +108,33 @@ abstract class Service
         if (isset($model)) {
             $this->checkType($model);
             $model->update($dataSet);
+            $key = $model->getPrimary();
+            if (is_string($key) || is_int($key)) {
+                $this->pkCache[$key] = $model;
+            }
             return $model;
         }
-        /** @phpstan-ignore return.type */
-        return $this->getTable()->insert($dataSet);
+        /** @var TModel $model */
+        $model = $this->getTable()->insert($dataSet);
+        $key = $model->getPrimary();
+        if (is_string($key) || is_int($key)) {
+            $this->pkCache[$key] = $model;
+        }
+        return $model;
     }
 
-    /** @phpstan-return class-string<TModel> */
+    /**
+     * @phpstan-return class-string<TModel>
+     * @throws \Exception
+     */
     final public function getModelClassName(): string
     {
-        $def = $this->mapper->getDefinition($this->tableName);
-        return $def['model'] ?? throw new InvalidStateException();
+        return $this->mapper->getByTable($this->tableName)->modelClassName;
     }
 
     /**
      * @throws \InvalidArgumentException
+     * @throws \Exception
      * @phpstan-param TModel $model
      */
     protected function checkType(Model $model): void
@@ -154,5 +178,10 @@ abstract class Service
             $this->columns = $this->explorer->getConnection()->getDriver()->getColumns($this->tableName);
         }
         return $this->columns;
+    }
+
+    public function removePKCache(): void
+    {
+        $this->pkCache = [];
     }
 }

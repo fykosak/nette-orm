@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fykosak\NetteORM\Model;
 
 use Fykosak\NetteORM\Exceptions\CannotAccessModelException;
+use Fykosak\NetteORM\Mapper;
 use Fykosak\NetteORM\ModelRelationsParser;
 use Fykosak\NetteORM\Selection\TypedGroupedSelection;
 use Fykosak\NetteORM\Selection\TypedSelection;
@@ -13,14 +14,21 @@ use Nette\Database\Table\ActiveRow;
 use Nette\MemberAccessException;
 use ReflectionException;
 
+/**
+ * @phpstan-import-type ColumnDoc from ModelRelationsParser
+ */
 abstract class Model extends ActiveRow
 {
     /**
      * @phpstan-param array<string,mixed> $data
      * @phpstan-param TypedGroupedSelection<static>|TypedSelection<static> $selection
+     * @phpstan-param Mapper<static> $mapper
      */
-    final public function __construct(array $data, TypedGroupedSelection|TypedSelection $selection)
-    {
+    final public function __construct(
+        array $data,
+        private readonly Mapper $mapper,
+        TypedGroupedSelection|TypedSelection $selection
+    ) {
         /** @phpstan-ignore argument.type */
         parent::__construct($data, $selection);
     }
@@ -44,20 +52,20 @@ abstract class Model extends ActiveRow
     /**
      * @throws MemberAccessException
      * @throws ReflectionException
+     * @throws \Exception
      */
     public function &__get(string $key): mixed //phpcs:ignore
     {
         $value = parent::__get($key);
-        $selfReflection = new \ReflectionClass(static::class);
-        $docs = ModelRelationsParser::parseModelDoc($selfReflection);
-        if (!is_null($value) && isset($docs[$key])) {
-            $item = $docs[$key];
+        $modelDoc = $this->mapper->getByModel(static::class)->modelDoc;
+        if (!is_null($value) && isset($modelDoc[$key])) {
+            $item = $modelDoc[$key];
             if ($item['type']->isClass()) {
                 /** @phpstan-ignore argument.type */
                 $returnType = new \ReflectionClass($item['type']->getSingleName());
                 if ($value instanceof ActiveRow) {
                     if ($returnType->isSubclassOf(self::class)) {
-                        $value = $returnType->newInstance($value->toArray(), $value->getTable());
+                        $value = $returnType->newInstance($value->toArray(), $this->mapper, $value->getTable());
                     }
                 } elseif ($returnType->isSubclassOf(\BackedEnum::class)) {
                     $value = $returnType->getMethod('tryFrom')->invoke($returnType, $value);

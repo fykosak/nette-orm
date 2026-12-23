@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fykosak\NetteORM\Tests\Tests;
 
 use Fykosak\NetteORM\Extension;
+use Fykosak\NetteORM\Service\Service;
 use Nette\Bridges\DatabaseDI\DatabaseExtension;
 use Nette\Database\Explorer;
 use Nette\DI\Compiler;
@@ -44,6 +45,9 @@ abstract class TestCase extends \Tester\TestCase
         Environment::lock('DB', TEMP_DIR);
         /** @var Explorer $explorer */
         $explorer = $this->container->getByType(Explorer::class);
+        foreach ($this->container->findByType(Service::class) as $key) {
+            $this->container->getService($key)->removePKCache();
+        }
         $explorer->query(
             "DELETE FROM `participant`;
 DELETE FROM `event`;

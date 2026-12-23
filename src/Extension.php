@@ -18,6 +18,7 @@ class Extension extends CompilerExtension
 {
     /**
      * @throws NotImplementedException
+     * @throws \ReflectionException
      */
     public function loadConfiguration(): void
     {
@@ -37,8 +38,8 @@ class Extension extends CompilerExtension
             'validation' => Expect::bool(false),
             'tables' => Expect::arrayOf(
                 Expect::structure([
-                    'model' => Expect::string(),
-                    'service' => Expect::string(),
+                    'model' => Expect::string()->required(),
+                    'service' => Expect::string()->required(),
                 ])->castTo('array'),
                 'string'
             )->castTo('array')
@@ -48,21 +49,21 @@ class Extension extends CompilerExtension
     /**
      * @template TModel of Model
      * @phpstan-param array{
-     *     service?:class-string<Service<TModel>>,
-     *     model?:class-string<TModel>,
+     *     service:class-string<Service<TModel>>,
+     *     model:class-string<TModel>,
      *     context?:mixed
      * } $fieldDefinition
+     * @throws \ReflectionException
      */
     final protected function registerORMService(
         string $tableName,
         array $fieldDefinition,
         ServiceDefinition $mapper
     ): void {
-        $serviceClassName = $fieldDefinition['service'] ?? DummyService::class;
-        $modelClassName = $fieldDefinition['model'] ?? DummyModel::class;
+        $serviceClassName = $fieldDefinition['service'];
+        $modelClassName = $fieldDefinition['model'];
 
         $mapper->addSetup('addDefinition', [$tableName, $modelClassName, $serviceClassName]);
-
         $builder = $this->getContainerBuilder();
         $factory = $builder->addDefinition($this->prefix($tableName . '.service'));
         if (isset($fieldDefinition['context'])) {

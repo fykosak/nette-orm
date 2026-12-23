@@ -6,7 +6,6 @@ namespace Fykosak\NetteORM\Selection;
 
 use Fykosak\NetteORM\Mapper;
 use Fykosak\NetteORM\Model\Model;
-use Nette\InvalidStateException;
 
 /**
  * @template TModel of Model
@@ -14,7 +13,7 @@ use Nette\InvalidStateException;
 trait TypedSelectionsTrait
 {
     /**
-     * @var Mapper<string,TModel>
+     * @var Mapper<TModel>
      */
     protected Mapper $mapper;
 
@@ -53,13 +52,14 @@ trait TypedSelectionsTrait
     /**
      * @return TModel
      * @phpstan-param array<mixed> $row
+     * @throws \Exception
      * @phpstan-ignore method.childReturnType
      */
     protected function createRow(array $row): Model
     {
-        $def = $this->mapper->getDefinition($this->name);
-        $className = $def ['model'] ?? throw new InvalidStateException();
-        return new $className($row, $this);
+        $def = $this->mapper->getByTable($this->name);
+        $className = $def->modelClassName;
+        return new $className($row, $this->mapper, $this);
     }
 
     public function unsetRefCache(): void

@@ -23,42 +23,44 @@ class ModelRelationsParser
     /**
      * @template TModel of Model
      * @phpstan-param ReflectionClass<TModel> $modelReflection
-     * @phpstan-return array<string,ColumnDoc>|null
+     * @phpstan-return array<string,ColumnDoc>
      */
-    public static function parseModelDoc(ReflectionClass $modelReflection): ?array
+    public static function parseModelDoc(ReflectionClass $modelReflection): array
     {
         $doc = $modelReflection->getDocComment();
         if ($doc === false) {
-            return null;
+            return [];
         }
         $properties = [];
         foreach (explode("\n", $doc) as $line) {
-            $m = preg_match(
-                '/\*\s+@property-read\s+([A-Za-z0-9_>|]+)\s+\$([A-Za-z0-9_]+)/',
-                $line,
-                $matches
-            );
-            if ($m !== false && $m !== 0) {
-                [, $returnString, $property] = $matches;
-                $returnType = Type::fromString($returnString);
-                if (!$returnType->isBuiltin() && $returnType->isSimple()) {
-                    if ($returnType->allows('null')) {
-                        $returnType = Type::fromString(
-                        /** @phpstan-ignore argument.type,argument.type */
-                            '?' . Reflection::expandClassName($returnType->getSingleName(), $modelReflection)
-                        );
-                    } else {
-                        $returnType = Type::fromString(
-                        /** @phpstan-ignore argument.type,argument.type */
-                            Reflection::expandClassName($returnType->getSingleName(), $modelReflection)
-                        );
-                    }
-                }
-                $properties[$property] = [
-                    'type' => $returnType,
-                    'property' => $property,
-                ];
+            $parts = explode(' ', trim($line));
+
+            if (count($parts) !== 4) {
+                continue;
             }
+            [, $cmd, $returnString, $property] = $parts;
+            if ($cmd !== '@property-read') {
+                continue;
+            }
+            $property = substr($property, 1);
+            $returnType = Type::fromString($returnString);
+            if (!$returnType->isBuiltin() && $returnType->isSimple()) {
+                if ($returnType->allows('null')) {
+                    $returnType = Type::fromString(
+                    /** @phpstan-ignore argument.type,argument.type */
+                        '?' . Reflection::expandClassName($returnType->getSingleName(), $modelReflection)
+                    );
+                } else {
+                    $returnType = Type::fromString(
+                    /** @phpstan-ignore argument.type,argument.type */
+                        Reflection::expandClassName($returnType->getSingleName(), $modelReflection)
+                    );
+                }
+            }
+            $properties[$property] = [
+                'type' => $returnType,
+                'property' => $property,
+            ];
         }
         return $properties;
     }
@@ -139,23 +141,21 @@ class ModelRelationsParser
     {
         $properties = ModelRelationsParser::parseModelDoc($model);
         $items = [];
-        if (isset($properties)) {
-            foreach ($properties as $item) {
-                $property = $item['property'];
-                $type = $item['type'];
-                if (!$type->isClass()) {
-                    continue;
-                }
-                /** @phpstan-ignore argument.type */
-                $itemReflection = new ReflectionClass($type->getSingleName());
-                if ($itemReflection->isSubclassOf(Model::class)) {
-                    $items[$itemReflection->name] = [
-                        'type' => 'property',
-                        'accessor' => $property,
-                        'reflection' => $itemReflection,
-                        'nullable' => $type->allows('null'),
-                    ];
-                }
+        foreach ($properties as $item) {
+            $property = $item['property'];
+            $type = $item['type'];
+            if (!$type->isClass()) {
+                continue;
+            }
+            /** @phpstan-ignore argument.type */
+            $itemReflection = new ReflectionClass($type->getSingleName());
+            if ($itemReflection->isSubclassOf(Model::class)) {
+                $items[$itemReflection->name] = [
+                    'type' => 'property',
+                    'accessor' => $property,
+                    'reflection' => $itemReflection,
+                    'nullable' => $type->allows('null'),
+                ];
             }
         }
         return $items;
