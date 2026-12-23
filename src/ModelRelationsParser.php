@@ -141,23 +141,21 @@ class ModelRelationsParser
     {
         $properties = ModelRelationsParser::parseModelDoc($model);
         $items = [];
-        if (isset($properties)) {
-            foreach ($properties as $item) {
-                $property = $item['property'];
-                $type = $item['type'];
-                if (!$type->isClass()) {
-                    continue;
-                }
-                /** @phpstan-ignore argument.type */
-                $itemReflection = new ReflectionClass($type->getSingleName());
-                if ($itemReflection->isSubclassOf(Model::class)) {
-                    $items[$itemReflection->name] = [
-                        'type' => 'property',
-                        'accessor' => $property,
-                        'reflection' => $itemReflection,
-                        'nullable' => $type->allows('null'),
-                    ];
-                }
+        foreach ($properties as $item) {
+            $property = $item['property'];
+            $type = $item['type'];
+            if (!$type->isClass()) {
+                continue;
+            }
+            /** @phpstan-ignore argument.type */
+            $itemReflection = new ReflectionClass($type->getSingleName());
+            if ($itemReflection->isSubclassOf(Model::class)) {
+                $items[$itemReflection->name] = [
+                    'type' => 'property',
+                    'accessor' => $property,
+                    'reflection' => $itemReflection,
+                    'nullable' => $type->allows('null'),
+                ];
             }
         }
         return $items;

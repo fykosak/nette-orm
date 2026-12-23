@@ -11,7 +11,6 @@ use Fykosak\NetteORM\Types\WGS84Point;
 use Fykosak\NetteORM\Validator\Validator;
 use Fykosak\NetteORM\Validator\ValidatorException;
 use Nette\Database\Explorer;
-use Nette\InvalidStateException;
 
 /**
  * @template TModel of Model
@@ -37,7 +36,7 @@ abstract class Service
     private array $pkCache = [];
 
     /**
-     * @param Mapper<string,TModel> $mapper
+     * @param Mapper<TModel> $mapper
      * @throws \ReflectionException
      */
     final public function __construct(
@@ -49,7 +48,6 @@ abstract class Service
             $validator = new Validator();
             $errors = $validator($this);
             if (count($errors) > 0) {
-                var_dump($errors);
                 throw new ValidatorException($errors);
             }
         }
@@ -121,15 +119,18 @@ abstract class Service
         return $model;
     }
 
-    /** @phpstan-return class-string<TModel> */
+    /**
+     * @phpstan-return class-string<TModel>
+     * @throws \Exception
+     */
     final public function getModelClassName(): string
     {
-        $def = $this->mapper->getDefinition($this->tableName);
-        return $def['model'] ?? throw new InvalidStateException();
+        return $this->mapper->getByTable($this->tableName)->modelClassName;
     }
 
     /**
      * @throws \InvalidArgumentException
+     * @throws \Exception
      * @phpstan-param TModel $model
      */
     protected function checkType(Model $model): void

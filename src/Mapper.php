@@ -4,25 +4,26 @@ declare(strict_types=1);
 
 namespace Fykosak\NetteORM;
 
+use Fykosak\NetteORM\Model\DummyModel;
 use Fykosak\NetteORM\Model\Model;
+use Fykosak\NetteORM\Service\DummyService;
 use Fykosak\NetteORM\Service\Service;
 use Throwable;
 
 /**
- * @template TKey of string
  * @template TModel of Model
  * @phpstan-import-type ColumnDoc from ModelRelationsParser
  */
 class Mapper
 {
     /**
-     * @phpstan-var array<TKey, array{
-     *      modelDoc: array<string, ColumnDoc>,
-     *      model: class-string<TModel>,
-     *      service: class-string<Service<TModel>>
-     *  }>
+     * @var array<string,MapperItem<TModel>>
      */
-    private array $map = [];
+    private array $byTable = [];
+    /**
+     * @var array<string,MapperItem<TModel>>
+     */
+    private array $byModel = [];
 
     public function __construct(
         public readonly bool $validate = false
@@ -31,53 +32,56 @@ class Mapper
 
     /**
      * @throws Throwable
-     * @phpstan-param TKey $table
      * @phpstan-param class-string<TModel> $model
      * @phpstan-param class-string<Service<TModel>> $service
      */
     public function addDefinition(string $table, string $model, string $service): void
     {
-        if (isset($this->map[$table])) {
+        if (isset($this->byTable[$table])) {
             throw new \Exception();
         }
-        $selfReflection = new \ReflectionClass($model);
-        $this->map[$table] = [
-            'modelDoc' => ModelRelationsParser::parseModelDoc($selfReflection),
-            'model' => $model,
-            'service' => $service,
-        ];
+        $modelReflection = new \ReflectionClass($model);
+        $item = new MapperItem(
+            $table,
+            $model,
+            $service,
+            ModelRelationsParser::parseModelDoc($modelReflection),
+        );
+        $this->byTable[$table] = $item;
+        $this->byModel[$model] = $item;
     }
 
     /**
      * @param class-string<TModel> $modelClassName
-     * @phpstan-return array{
-     *        modelDoc: array<string, ColumnDoc>,
-     *        model: class-string<TModel>,
-     *        service: class-string<Service<TModel>>
-     *    }
+     * @phpstan-return MapperItem<TModel>
      * @throws \Exception
      */
-    public function findByModel(string $modelClassName): array
+    public function getByModel(string $modelClassName): MapperItem
     {
-        foreach ($this->map as $value) {
-            if ($value['model'] === $modelClassName) {
-                return $value;
-            }
-        }
-        throw new \Exception('Definition not found');
+        return $this->byModel[$modelClassName] ?? throw new \Exception('Deffinition not found');
     }
 
     /**
-     * @phpstan-param TKey $table
-     * @phpstan-return array{
-     *       modelDoc: array<string, ColumnDoc>,
-     *       model: class-string<TModel>,
-     *       service: class-string<Service<TModel>>
-     *   }
+     * @phpstan-return MapperItem<TModel>
      * @throws \Exception
      */
-    public function getDefinition(string $table): array
+    public function getByTable(string $table): MapperItem
     {
-        return $this->map[$table] ?? throw new \Exception('Definition not found');
+        return $this->byTable[$table] ?? $this->createDummyItem($table);
+    }
+
+    /**
+     * @return MapperItem<TModel>
+     * @note deffinition is missing hack
+     */
+    private function createDummyItem(string $table): MapperItem
+    {
+        /** @phpstan-ignore return.type */
+        return new MapperItem(
+            $table,
+            DummyModel::class,
+            DummyService::class,
+            [],
+        );
     }
 }

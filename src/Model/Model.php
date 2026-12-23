@@ -19,11 +19,10 @@ use ReflectionException;
  */
 abstract class Model extends ActiveRow
 {
-    /** @phpstan-param array<string,ColumnDoc> $modelDoc */
-    protected readonly array $modelDoc;
     /**
      * @phpstan-param array<string,mixed> $data
      * @phpstan-param TypedGroupedSelection<static>|TypedSelection<static> $selection
+     * @phpstan-param Mapper<static> $mapper
      */
     final public function __construct(
         array $data,
@@ -33,7 +32,6 @@ abstract class Model extends ActiveRow
     {
         /** @phpstan-ignore argument.type */
         parent::__construct($data, $selection);
-        $this->modelDoc = $this->mapper->findByModel(static::class)['modelDoc'];
     }
 
     /**
@@ -55,12 +53,14 @@ abstract class Model extends ActiveRow
     /**
      * @throws MemberAccessException
      * @throws ReflectionException
+     * @throws \Exception
      */
     public function &__get(string $key): mixed //phpcs:ignore
     {
         $value = parent::__get($key);
-        if (!is_null($value) && isset($this->modelDoc[$key])) {
-            $item = $this->modelDoc[$key];
+        $modelDoc = $this->mapper->getByModel(static::class)->modelDoc;
+        if (!is_null($value) && isset($modelDoc[$key])) {
+            $item = $modelDoc[$key];
             if ($item['type']->isClass()) {
                 /** @phpstan-ignore argument.type */
                 $returnType = new \ReflectionClass($item['type']->getSingleName());

@@ -21,7 +21,7 @@ class TypedSelection extends Selection
     use TypedSelectionsTrait;
 
     /**
-     * @param Mapper<string,TModel> $mapper
+     * @param Mapper<TModel> $mapper
      */
     public function __construct(
         Mapper $mapper,
