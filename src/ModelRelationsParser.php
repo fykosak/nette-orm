@@ -21,14 +21,26 @@ use ReflectionNamedType;
 class ModelRelationsParser
 {
     /**
+     * @var array<class-string<Model>, array<string, ColumnDoc>|null>
+     */
+    private static array $modelDocCache = [];
+
+    /**
      * @template TModel of Model
      * @phpstan-param ReflectionClass<TModel> $modelReflection
      * @phpstan-return array<string,ColumnDoc>|null
      */
     public static function parseModelDoc(ReflectionClass $modelReflection): ?array
     {
+        // Model doc won't change during a request, we can safely return the cached properties.
+        $className = $modelReflection->getName();
+        if (array_key_exists($className, self::$modelDocCache)) {
+            return self::$modelDocCache[$className];
+        }
+
         $doc = $modelReflection->getDocComment();
         if ($doc === false) {
+            self::$modelDocCache[$className] = null;
             return null;
         }
         $properties = [];
@@ -60,6 +72,7 @@ class ModelRelationsParser
                 ];
             }
         }
+        self::$modelDocCache[$className] = $properties;
         return $properties;
     }
 
