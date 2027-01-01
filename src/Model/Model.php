@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Fykosak\NetteORM\Model;
 
 use Fykosak\NetteORM\Exceptions\CannotAccessModelException;
-use Fykosak\NetteORM\ModelRelationsParser;
+use Fykosak\NetteORM\Mapper;
+use Fykosak\NetteORM\ModelDoc\ModelRelationsParser;
+use Fykosak\NetteORM\ModelDoc\ReferencedType;
 use Fykosak\NetteORM\Selection\TypedGroupedSelection;
 use Fykosak\NetteORM\Selection\TypedSelection;
 use Fykosak\NetteORM\Types\WGS84Point;
@@ -19,8 +21,11 @@ abstract class Model extends ActiveRow
      * @phpstan-param array<string,mixed> $data
      * @phpstan-param TypedGroupedSelection<static>|TypedSelection<static> $selection
      */
-    final public function __construct(array $data, TypedGroupedSelection|TypedSelection $selection)
-    {
+    final public function __construct(
+        array $data,
+        private readonly Mapper $mapper,
+        TypedGroupedSelection|TypedSelection $selection
+    ) {
         /** @phpstan-ignore argument.type */
         parent::__construct($data, $selection);
     }
@@ -44,20 +49,20 @@ abstract class Model extends ActiveRow
     /**
      * @throws MemberAccessException
      * @throws ReflectionException
+     * @throws \Exception
      */
     public function &__get(string $key): mixed //phpcs:ignore
     {
         $value = parent::__get($key);
-        $selfReflection = new \ReflectionClass(static::class);
-        $docs = ModelRelationsParser::parseModelDoc($selfReflection);
-        if (!is_null($value) && isset($docs[$key])) {
-            $item = $docs[$key];
-            if ($item['type']->isClass()) {
+        $modelDoc = $this->mapper->getByModel(static::class)->modelDoc;
+        if (!is_null($value) && isset($modelDoc[$key])) {
+            $item = $modelDoc[$key];
+            if ($item->type->isClass()) {
                 /** @phpstan-ignore argument.type */
-                $returnType = new \ReflectionClass($item['type']->getSingleName());
+                $returnType = new \ReflectionClass($item->type->getSingleName());
                 if ($value instanceof ActiveRow) {
                     if ($returnType->isSubclassOf(self::class)) {
-                        $value = $returnType->newInstance($value->toArray(), $value->getTable());
+                        $value = $returnType->newInstance($value->toArray(), $this->mapper, $value->getTable());
                     }
                 } elseif ($returnType->isSubclassOf(\BackedEnum::class)) {
                     $value = $returnType->getMethod('tryFrom')->invoke($returnType, $value);
@@ -83,6 +88,7 @@ abstract class Model extends ActiveRow
         }
 
         $path = ModelRelationsParser::getPath(
+            $this->mapper,
             new \ReflectionClass($this),
             new \ReflectionClass($requestedModel),
             []
@@ -90,13 +96,13 @@ abstract class Model extends ActiveRow
         $newModel = $this;
         if ($path !== null) {
             foreach ($path as $item) {
-                $nextModel = $item['type'] === 'property'
+                $nextModel = $item->type === ReferencedType::Property
                     /** @phpstan-ignore property.dynamicName */
-                    ? $newModel->{$item['accessor']}
+                    ? $newModel->{$item->accessor}
                     /** @phpstan-ignore method.dynamicName */
-                    : $newModel->{$item['accessor']}();
+                    : $newModel->{$item->accessor}();
                 if (is_null($nextModel)) {
-                    if ($item['nullable']) {
+                    if ($item->nullable) {
                         return null;
                     }
                     throw new CannotAccessModelException($requestedModel, $this);

@@ -22,7 +22,6 @@ class TypedGroupedSelection extends GroupedSelection
     use TypedSelectionsTrait;
 
     /**
-     * @phpstan-param Mapper<string,TModel> $mapper
      * @phpstan-param Selection<TModel> $refTable
      */
     public function __construct(
