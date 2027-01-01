@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Fykosak\NetteORM;
+namespace Fykosak\NetteORM\ModelDoc;
 
 use Fykosak\NetteORM\Attributes\ReferencedFollow;
 use Fykosak\NetteORM\Model\Model;
@@ -12,19 +12,8 @@ use ReflectionClass;
 use ReflectionException;
 use ReflectionNamedType;
 
-/**
- * @phpstan-type ColumnDoc array{
- *      type:Type,
- *      property:string
- *  }
- */
 class ModelRelationsParser
 {
-    /**
-     * @var array<class-string<Model>, array<string, ColumnDoc>|null>
-     */
-    private static array $modelDocCache = [];
-
     /**
      * @template TModel of Model
      * @phpstan-param ReflectionClass<TModel> $modelReflection
@@ -32,12 +21,6 @@ class ModelRelationsParser
      */
     public static function parseModelDoc(ReflectionClass $modelReflection): array
     {
-        // Model doc won't change during a request, we can safely return the cached properties.
-        $className = $modelReflection->getName();
-        if (array_key_exists($className, self::$modelDocCache)) {
-            return self::$modelDocCache[$className];
-        }
-
         $doc = $modelReflection->getDocComment();
         if ($doc === false) {
             return [];
@@ -68,12 +51,11 @@ class ModelRelationsParser
                     );
                 }
             }
-            $properties[$property] = [
-                'type' => $returnType,
-                'property' => $property,
-            ];
+            $properties[$property] = new ColumnDoc(
+                $returnType,
+                $property,
+            );
         }
-        self::$modelDocCache[$className] = $properties;
         return $properties;
     }
 
@@ -81,12 +63,7 @@ class ModelRelationsParser
      * @throws ReflectionException
      * @template TModel of Model
      * @phpstan-param ReflectionClass<TModel> $model
-     * @phpstan-return array<string,array{
-     *     type:string,
-     *     accessor:string,
-     *     reflection:ReflectionClass<Model>,
-     *     nullable:bool
-     * }>
+     * @phpstan-return array<string,ReferencedItem<Model>>
      */
     public static function resolveReferencedMethods(ReflectionClass $model): array
     {
@@ -127,12 +104,12 @@ class ModelRelationsParser
                 continue;
             }
             if ($itemReflection->isSubclassOf(Model::class)) {
-                $items[$itemReflection->name] = [
-                    'type' => 'method',
-                    'accessor' => $method->getName(),
-                    'reflection' => $itemReflection,
-                    'nullable' => $returnType->allowsNull(),
-                ];
+                $items[$itemReflection->name] = new ReferencedItem(
+                    ReferencedType::Method,
+                    $method->getName(),
+                    $itemReflection,
+                    $returnType->allowsNull(),
+                );
             }
         }
         return $items;
@@ -142,32 +119,25 @@ class ModelRelationsParser
      * @throws ReflectionException
      * @template TModel of Model
      * @phpstan-param ReflectionClass<TModel> $model
-     * @phpstan-return array<string,array{
-     *     type:string,
-     *     accessor:string,
-     *     reflection:ReflectionClass<Model>,
-     *     nullable:bool,
-     *     }>
+     * @phpstan-return array<string,ReferencedItem<Model>>
      */
     public static function resolveReferencedProperties(ReflectionClass $model): array
     {
         $properties = ModelRelationsParser::parseModelDoc($model);
         $items = [];
         foreach ($properties as $item) {
-            $property = $item['property'];
-            $type = $item['type'];
-            if (!$type->isClass()) {
+            if (!$item->type->isClass()) {
                 continue;
             }
             /** @phpstan-ignore argument.type */
-            $itemReflection = new ReflectionClass($type->getSingleName());
+            $itemReflection = new ReflectionClass($item->type->getSingleName());
             if ($itemReflection->isSubclassOf(Model::class)) {
-                $items[$itemReflection->name] = [
-                    'type' => 'property',
-                    'accessor' => $property,
-                    'reflection' => $itemReflection,
-                    'nullable' => $type->allows('null'),
-                ];
+                $items[$itemReflection->name] = new ReferencedItem(
+                    ReferencedType::Property,
+                    $item->property,
+                    $itemReflection,
+                    $item->type->allows('null'),
+                );
             }
         }
         return $items;
@@ -180,12 +150,7 @@ class ModelRelationsParser
      * @phpstan-param ReflectionClass<TModel> $model
      * @phpstan-param ReflectionClass<TRequestedModel> $requestedModel
      * @phpstan-param array<int,mixed> $classPath
-     * @phpstan-return array<int,array{
-     *     type:string,
-     *     accessor:string,
-     *     reflection:ReflectionClass<Model>,
-     *     nullable:bool,
-     * }>
+     * @phpstan-return array<int,ReferencedItem<Model>>
      */
     public static function getPath(
         ReflectionClass $model,
@@ -204,7 +169,7 @@ class ModelRelationsParser
             if (in_array($key, $classPath, true)) {
                 continue;
             }
-            $path = self::getPath($item['reflection'], $requestedModel, $classPath);
+            $path = self::getPath($item->reflection, $requestedModel, $classPath);
             if (isset($path)) {
                 return [$item, ...$path];
             }

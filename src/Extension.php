@@ -53,7 +53,6 @@ class Extension extends CompilerExtension
      *     model:class-string<TModel>,
      *     context?:mixed
      * } $fieldDefinition
-     * @throws \ReflectionException
      */
     final protected function registerORMService(
         string $tableName,

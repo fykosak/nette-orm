@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Fykosak\NetteORM;
 
+use Fykosak\NetteORM\ModelDoc\ColumnDoc;
 use Fykosak\NetteORM\Service\Service;
 
 /**
  * @phpstan-template TModel of Model\Model
- * @phpstan-import-type ColumnDoc from ModelRelationsParser
  */
 readonly class MapperItem
 {

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Fykosak\NetteORM\Validator;
 
 use Fykosak\NetteORM\Model\Model;
-use Fykosak\NetteORM\ModelRelationsParser;
+use Fykosak\NetteORM\ModelDoc\ColumnDoc;
+use Fykosak\NetteORM\ModelDoc\ModelRelationsParser;
 use Fykosak\NetteORM\Service\Service;
 use Fykosak\NetteORM\Types\WGS84Point;
 use Nette\Utils\Type;
 
 /**
  * @phpstan-import-type ColumnMeta from Service
- * @phpstan-import-type ColumnDoc from ModelRelationsParser
  */
 class Validator
 {
@@ -43,7 +43,7 @@ class Validator
      * @return ValidatorError[]
      * @throws \Exception
      */
-    private function validateColumn(array $metadata, array|null $doc): array
+    private function validateColumn(array $metadata, ColumnDoc|null $doc): array
     {
         $errors = [];
         $name = $metadata['name'];
@@ -69,7 +69,7 @@ class Validator
             foreach ($tests as $test) {
                 $test->validate(
                     $dbType,
-                    $doc['type'],
+                    $doc->type,
                     $metadata,
                     $metadata['table'],
                     $metadata['name'],

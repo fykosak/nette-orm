@@ -6,7 +6,8 @@ namespace Fykosak\NetteORM\Model;
 
 use Fykosak\NetteORM\Exceptions\CannotAccessModelException;
 use Fykosak\NetteORM\Mapper;
-use Fykosak\NetteORM\ModelRelationsParser;
+use Fykosak\NetteORM\ModelDoc\ModelRelationsParser;
+use Fykosak\NetteORM\ModelDoc\ReferencedType;
 use Fykosak\NetteORM\Selection\TypedGroupedSelection;
 use Fykosak\NetteORM\Selection\TypedSelection;
 use Fykosak\NetteORM\Types\WGS84Point;
@@ -14,9 +15,6 @@ use Nette\Database\Table\ActiveRow;
 use Nette\MemberAccessException;
 use ReflectionException;
 
-/**
- * @phpstan-import-type ColumnDoc from ModelRelationsParser
- */
 abstract class Model extends ActiveRow
 {
     /**
@@ -60,9 +58,9 @@ abstract class Model extends ActiveRow
         $modelDoc = $this->mapper->getByModel(static::class)->modelDoc;
         if (!is_null($value) && isset($modelDoc[$key])) {
             $item = $modelDoc[$key];
-            if ($item['type']->isClass()) {
+            if ($item->type->isClass()) {
                 /** @phpstan-ignore argument.type */
-                $returnType = new \ReflectionClass($item['type']->getSingleName());
+                $returnType = new \ReflectionClass($item->type->getSingleName());
                 if ($value instanceof ActiveRow) {
                     if ($returnType->isSubclassOf(self::class)) {
                         $value = $returnType->newInstance($value->toArray(), $this->mapper, $value->getTable());
@@ -98,13 +96,13 @@ abstract class Model extends ActiveRow
         $newModel = $this;
         if ($path !== null) {
             foreach ($path as $item) {
-                $nextModel = $item['type'] === 'property'
+                $nextModel = $item->type === ReferencedType::Property
                     /** @phpstan-ignore property.dynamicName */
-                    ? $newModel->{$item['accessor']}
+                    ? $newModel->{$item->accessor}
                     /** @phpstan-ignore method.dynamicName */
-                    : $newModel->{$item['accessor']}();
+                    : $newModel->{$item->accessor}();
                 if (is_null($nextModel)) {
-                    if ($item['nullable']) {
+                    if ($item->nullable) {
                         return null;
                     }
                     throw new CannotAccessModelException($requestedModel, $this);

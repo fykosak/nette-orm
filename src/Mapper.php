@@ -6,6 +6,7 @@ namespace Fykosak\NetteORM;
 
 use Fykosak\NetteORM\Model\DummyModel;
 use Fykosak\NetteORM\Model\Model;
+use Fykosak\NetteORM\ModelDoc\ModelRelationsParser;
 use Fykosak\NetteORM\Service\DummyService;
 use Fykosak\NetteORM\Service\Service;
 use Throwable;
