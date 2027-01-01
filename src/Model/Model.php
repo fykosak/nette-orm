@@ -20,7 +20,6 @@ abstract class Model extends ActiveRow
     /**
      * @phpstan-param array<string,mixed> $data
      * @phpstan-param TypedGroupedSelection<static>|TypedSelection<static> $selection
-     * @phpstan-param Mapper<static> $mapper
      */
     final public function __construct(
         array $data,
@@ -89,6 +88,7 @@ abstract class Model extends ActiveRow
         }
 
         $path = ModelRelationsParser::getPath(
+            $this->mapper,
             new \ReflectionClass($this),
             new \ReflectionClass($requestedModel),
             []

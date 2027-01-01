@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fykosak\NetteORM\ModelDoc;
 
 use Fykosak\NetteORM\Attributes\ReferencedFollow;
+use Fykosak\NetteORM\Mapper;
 use Fykosak\NetteORM\Model\Model;
 use Nette\Utils\Reflection;
 use Nette\Utils\Type;
@@ -145,6 +146,7 @@ class ModelRelationsParser
 
     /**
      * @throws ReflectionException
+     * @throws \Exception
      * @template TModel of Model
      * @template TRequestedModel of Model
      * @phpstan-param ReflectionClass<TModel> $model
@@ -153,14 +155,12 @@ class ModelRelationsParser
      * @phpstan-return array<int,ReferencedItem<Model>>
      */
     public static function getPath(
+        Mapper $mapper,
         ReflectionClass $model,
         ReflectionClass $requestedModel,
         array $classPath
     ): ?array {
-        $items = array_merge(
-            self::resolveReferencedProperties($model),
-            self::resolveReferencedMethods($model)
-        );
+        $items = $mapper->getByModel($model->getName())->referenced;
         if (isset($items[$requestedModel->getName()])) {
             return [$items[$requestedModel->getName()]];
         }
@@ -169,7 +169,7 @@ class ModelRelationsParser
             if (in_array($key, $classPath, true)) {
                 continue;
             }
-            $path = self::getPath($item->reflection, $requestedModel, $classPath);
+            $path = self::getPath($mapper, $item->reflection, $requestedModel, $classPath);
             if (isset($path)) {
                 return [$item, ...$path];
             }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fykosak\NetteORM\Selection;
 
 use Fykosak\NetteORM\Mapper;
+use Fykosak\NetteORM\MapperItem;
 use Fykosak\NetteORM\Model\Model;
 
 /**
@@ -12,9 +13,6 @@ use Fykosak\NetteORM\Model\Model;
  */
 trait TypedSelectionsTrait
 {
-    /**
-     * @var Mapper<TModel>
-     */
     protected Mapper $mapper;
 
     /**
@@ -57,6 +55,7 @@ trait TypedSelectionsTrait
      */
     protected function createRow(array $row): Model
     {
+        /** @var MapperItem<TModel> $def */
         $def = $this->mapper->getByTable($this->name);
         $className = $def->modelClassName;
         return new $className($row, $this->mapper, $this);

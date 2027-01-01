@@ -20,9 +20,6 @@ class TypedSelection extends Selection
     /** @phpstan-use TypedSelectionsTrait<TModel> */
     use TypedSelectionsTrait;
 
-    /**
-     * @param Mapper<TModel> $mapper
-     */
     public function __construct(
         Mapper $mapper,
         Explorer $explorer,

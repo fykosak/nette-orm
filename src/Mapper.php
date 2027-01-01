@@ -11,17 +11,14 @@ use Fykosak\NetteORM\Service\DummyService;
 use Fykosak\NetteORM\Service\Service;
 use Throwable;
 
-/**
- * @template TModel of Model
- */
 class Mapper
 {
     /**
-     * @var array<string,MapperItem<TModel>>
+     * @var array<string,MapperItem<never>>
      */
     private array $byTable = [];
     /**
-     * @var array<string,MapperItem<TModel>>
+     * @var array<string,MapperItem<never>>
      */
     private array $byModel = [];
 
@@ -32,6 +29,7 @@ class Mapper
 
     /**
      * @throws Throwable
+     * @phpstan-template TModel of Model
      * @phpstan-param class-string<TModel> $model
      * @phpstan-param class-string<Service<TModel>> $service
      */
@@ -46,12 +44,19 @@ class Mapper
             $model,
             $service,
             ModelRelationsParser::parseModelDoc($modelReflection),
+            [
+                ...ModelRelationsParser::resolveReferencedProperties($modelReflection),
+                ...ModelRelationsParser::resolveReferencedMethods($modelReflection)
+            ],
         );
+        /** @phpstan-ignore assign.propertyType */
         $this->byTable[$table] = $item;
+        /** @phpstan-ignore assign.propertyType */
         $this->byModel[$model] = $item;
     }
 
     /**
+     * @phpstan-template TModel of Model
      * @param class-string<TModel> $modelClassName
      * @phpstan-return MapperItem<TModel>
      * @throws \Exception
@@ -62,7 +67,7 @@ class Mapper
     }
 
     /**
-     * @phpstan-return MapperItem<TModel>
+     * @phpstan-return MapperItem<Model>
      * @throws \Exception
      */
     public function getByTable(string $table): MapperItem
@@ -71,7 +76,7 @@ class Mapper
     }
 
     /**
-     * @return MapperItem<TModel>
+     * @return MapperItem<Model>
      * @note deffinition is missing hack
      */
     private function createDummyItem(string $table): MapperItem
@@ -81,6 +86,7 @@ class Mapper
             $table,
             DummyModel::class,
             DummyService::class,
+            [],
             [],
         );
     }

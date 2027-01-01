@@ -36,7 +36,6 @@ abstract class Service
     private array $pkCache = [];
 
     /**
-     * @param Mapper<TModel> $mapper
      * @throws \ReflectionException
      */
     final public function __construct(
@@ -129,6 +128,7 @@ abstract class Service
      */
     final public function getModelClassName(): string
     {
+        /** @phpstan-ignore return.type */
         return $this->mapper->getByTable($this->tableName)->modelClassName;
     }
 

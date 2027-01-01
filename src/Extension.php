@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Fykosak\NetteORM;
 
-use Fykosak\NetteORM\Model\DummyModel;
 use Fykosak\NetteORM\Model\Model;
-use Fykosak\NetteORM\Service\DummyService;
 use Fykosak\NetteORM\Service\Service;
 use Nette\DI\CompilerExtension;
 use Nette\DI\Definitions\ServiceDefinition;
